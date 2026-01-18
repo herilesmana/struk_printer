@@ -10,6 +10,9 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:intl/intl.dart';
 import '../services/firebase_service.dart';
+import '../services/store_settings_service.dart';
+import '../models/store_settings_model.dart';
+import '../pages/registration_page.dart';
 
 class CreateTransactionPage extends StatefulWidget {
   const CreateTransactionPage({super.key});
@@ -22,6 +25,10 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   final _formKey = GlobalKey<FormState>();
   final _currencyFormatter = NumberFormat('#,##0', 'id_ID');
   final _firebaseService = FirebaseService();
+  final _settingsService = StoreSettingsService();
+
+  // Store settings
+  StoreSettings? _storeSettings;
 
   // Header - Detail Toko
   final _namaTokoController = TextEditingController();
@@ -47,7 +54,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   @override
   void initState() {
     super.initState();
-    _pesanTerimakasihController.text = 'Terima kasih atas kunjungan Anda!';
+    _loadStoreSettings();
   }
 
   @override
@@ -59,6 +66,26 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     _biayaTransaksiController.dispose();
     _pesanTerimakasihController.dispose();
     super.dispose();
+  }
+
+  // Load store settings dan auto-fill
+  Future<void> _loadStoreSettings() async {
+    final settings = await _settingsService.getSettings();
+    if (settings != null) {
+      setState(() {
+        _storeSettings = settings;
+        // Auto-fill detail toko
+        _namaTokoController.text = settings.namaToko;
+        _nomorHpController.text = settings.nomorHp;
+        _alamatTokoController.text = settings.alamatToko;
+        _pesanTerimakasihController.text = settings.footerMessage;
+        // Auto-fill biaya tambahan default
+        if (settings.defaultBiayaTambahan > 0) {
+          _biayaTransaksiController.text =
+              _currencyFormatter.format(settings.defaultBiayaTambahan.toInt());
+        }
+      });
+    }
   }
 
   double get _totalTransaksi {
