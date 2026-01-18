@@ -2,7 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'services/auth_service.dart';
 import 'services/store_settings_service.dart';
-import 'pages/registration_page.dart';
+import 'pages/login_page.dart';
+import 'pages/setup_store_page.dart';
 import 'pages/main_navigation_page.dart';
 
 void main() async {
@@ -67,24 +68,26 @@ class _SplashScreenState extends State<SplashScreen> {
     final isLoggedIn = _authService.isUserLoggedIn();
 
     if (isLoggedIn) {
-      // Check apakah sudah setup toko
-      final isRegistered = await _settingsService.isRegistered();
+      // Check apakah sudah setup toko dengan mengambil data dari Firestore
+      final storeSettings = await _settingsService.getSettings();
 
-      if (isRegistered) {
-        // Sudah login & sudah setup toko -> ke main navigation
+      if (storeSettings != null) {
+        // Sudah login & sudah setup toko -> simpan flag local dan ke main navigation
+        await _settingsService.saveLocalRegistrationFlag(true);
+
         Navigator.of(context).pushReplacement(
           MaterialPageRoute(builder: (context) => const MainNavigationPage()),
         );
       } else {
-        // Sudah login tapi belum setup toko -> ke registration page
+        // Sudah login tapi belum setup toko -> ke setup store page
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const RegistrationPage()),
+          MaterialPageRoute(builder: (context) => const SetupStorePage()),
         );
       }
     } else {
-      // Belum login -> ke registration page
+      // Belum login -> ke login page
       Navigator.of(context).pushReplacement(
-        MaterialPageRoute(builder: (context) => const RegistrationPage()),
+        MaterialPageRoute(builder: (context) => const LoginPage()),
       );
     }
   }

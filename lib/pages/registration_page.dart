@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:intl/intl.dart';
-import '../models/store_settings_model.dart';
-import '../services/store_settings_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/auth_service.dart';
-import 'main_navigation_page.dart';
+import 'login_page.dart';
+import 'setup_store_page.dart';
+import 'license_not_found_page.dart';
 
 class RegistrationPage extends StatefulWidget {
   const RegistrationPage({super.key});
@@ -15,23 +14,12 @@ class RegistrationPage extends StatefulWidget {
 
 class _RegistrationPageState extends State<RegistrationPage> {
   final _formKey = GlobalKey<FormState>();
-  final _settingsService = StoreSettingsService();
   final _authService = AuthService();
-  final _currencyFormatter = NumberFormat('#,##0', 'id_ID');
 
   // Controllers untuk Auth
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-
-  // Controllers untuk Store
-  final _namaTokoController = TextEditingController();
-  final _nomorHpController = TextEditingController();
-  final _alamatTokoController = TextEditingController();
-  final _footerMessageController = TextEditingController(
-    text: 'Terima kasih atas kunjungan Anda!',
-  );
-  final _biayaTambahanController = TextEditingController(text: '0');
 
   bool _isSaving = false;
   bool _obscurePassword = true;
@@ -42,15 +30,25 @@ class _RegistrationPageState extends State<RegistrationPage> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
-    _namaTokoController.dispose();
-    _nomorHpController.dispose();
-    _alamatTokoController.dispose();
-    _footerMessageController.dispose();
-    _biayaTambahanController.dispose();
     super.dispose();
   }
 
-  Future<void> _saveSettings() async {
+  Future<bool> _checkLicense(String email) async {
+    try {
+      final querySnapshot = await FirebaseFirestore.instance
+          .collection('lisensi')
+          .where('email', isEqualTo: email.toLowerCase().trim())
+          .limit(1)
+          .get();
+
+      return querySnapshot.docs.isNotEmpty;
+    } catch (e) {
+      debugPrint('Error checking license: $e');
+      return false;
+    }
+  }
+
+  Future<void> _handleRegister() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -60,9 +58,29 @@ class _RegistrationPageState extends State<RegistrationPage> {
     });
 
     try {
-      // 1. Register user ke Firebase Auth
+      final email = _emailController.text.trim();
+
+      // Cek lisensi di Firestore
+      final hasLicense = await _checkLicense(email);
+
+      if (!hasLicense) {
+        if (mounted) {
+          setState(() {
+            _isSaving = false;
+          });
+          // Navigate to license not found page
+          Navigator.of(context).pushReplacement(
+            MaterialPageRoute(
+              builder: (context) => const LicenseNotFoundPage(),
+            ),
+          );
+        }
+        return;
+      }
+
+      // Register user ke Firebase Auth
       final userCredential = await _authService.registerWithEmailPassword(
-        email: _emailController.text.trim(),
+        email: email,
         password: _passwordController.text,
       );
 
@@ -70,34 +88,17 @@ class _RegistrationPageState extends State<RegistrationPage> {
         throw 'Gagal membuat akun. Silakan coba lagi.';
       }
 
-      // 2. Save store settings ke Firestore
-      final biayaTambahan = _parseAmount(_biayaTambahanController.text);
-
-      final settings = StoreSettings(
-        namaToko: _namaTokoController.text,
-        nomorHp: _nomorHpController.text,
-        alamatToko: _alamatTokoController.text,
-        footerMessage: _footerMessageController.text,
-        defaultBiayaTambahan: biayaTambahan.toDouble(),
-      );
-
-      final success = await _settingsService.saveSettings(settings);
-
-      if (!success) {
-        throw 'Gagal menyimpan pengaturan toko';
-      }
-
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Registrasi berhasil! Selamat datang!'),
+            content: Text('Akun berhasil dibuat! Silakan setup toko Anda.'),
             backgroundColor: Colors.green,
           ),
         );
 
-        // Navigate to main navigation page
+        // Navigate to setup store page
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(builder: (context) => const MainNavigationPage()),
+          MaterialPageRoute(builder: (context) => const SetupStorePage()),
         );
       }
     } catch (e) {
@@ -119,23 +120,11 @@ class _RegistrationPageState extends State<RegistrationPage> {
     }
   }
 
-  int _parseAmount(String text) {
-    if (text.isEmpty) return 0;
-    return int.parse(text.replaceAll('.', ''));
-  }
-
-  String _formatCurrency(String value) {
-    if (value.isEmpty) return '';
-    final number = int.tryParse(value.replaceAll('.', ''));
-    if (number == null) return value;
-    return _currencyFormatter.format(number);
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Setup Toko'),
+        title: const Text('Buat Akun'),
         centerTitle: true,
         backgroundColor: Theme.of(context).colorScheme.primary,
         foregroundColor: Colors.white,
@@ -155,13 +144,13 @@ class _RegistrationPageState extends State<RegistrationPage> {
                   child: Column(
                     children: [
                       Icon(
-                        Icons.store,
+                        Icons.person_add,
                         size: 64,
                         color: Theme.of(context).colorScheme.primary,
                       ),
                       const SizedBox(height: 8),
                       const Text(
-                        'Selamat Datang!',
+                        'Registrasi Akun',
                         style: TextStyle(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
@@ -169,7 +158,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
                       ),
                       const SizedBox(height: 4),
                       const Text(
-                        'Setup detail toko Anda untuk memulai',
+                        'Buat akun baru untuk menggunakan aplikasi',
                         style: TextStyle(fontSize: 14, color: Colors.grey),
                         textAlign: TextAlign.center,
                       ),
@@ -178,13 +167,6 @@ class _RegistrationPageState extends State<RegistrationPage> {
                 ),
               ),
               const SizedBox(height: 24),
-
-              // Akun Section
-              const Text(
-                'Buat Akun',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
 
               // Email
               TextFormField(
@@ -274,130 +256,11 @@ class _RegistrationPageState extends State<RegistrationPage> {
                   return null;
                 },
               ),
-              const SizedBox(height: 24),
-
-              // Detail Toko Section
-              const Text(
-                'Detail Toko',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-
-              // Nama Toko
-              TextFormField(
-                controller: _namaTokoController,
-                decoration: const InputDecoration(
-                  labelText: 'Nama Toko *',
-                  hintText: 'Contoh: Toko Berkah Jaya',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.business),
-                ),
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Nama toko harus diisi';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Nomor HP
-              TextFormField(
-                controller: _nomorHpController,
-                decoration: const InputDecoration(
-                  labelText: 'Nomor HP/Telepon *',
-                  hintText: 'Contoh: 081234567890',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.phone),
-                ),
-                keyboardType: TextInputType.phone,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Nomor HP harus diisi';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Alamat
-              TextFormField(
-                controller: _alamatTokoController,
-                decoration: const InputDecoration(
-                  labelText: 'Alamat Toko *',
-                  hintText: 'Contoh: Jl. Merdeka No. 123, Jakarta',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.location_on),
-                ),
-                maxLines: 2,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Alamat toko harus diisi';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 24),
-
-              // Footer & Default Settings Section
-              const Text(
-                'Pengaturan Default',
-                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-              ),
-              const SizedBox(height: 12),
-
-              // Footer Message
-              TextFormField(
-                controller: _footerMessageController,
-                decoration: const InputDecoration(
-                  labelText: 'Pesan Footer',
-                  hintText: 'Pesan yang muncul di akhir struk',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.message),
-                ),
-                maxLines: 2,
-                validator: (value) {
-                  if (value == null || value.isEmpty) {
-                    return 'Pesan footer harus diisi';
-                  }
-                  return null;
-                },
-              ),
-              const SizedBox(height: 16),
-
-              // Default Biaya Tambahan
-              TextFormField(
-                controller: _biayaTambahanController,
-                decoration: const InputDecoration(
-                  labelText: 'Biaya Tambahan Default',
-                  hintText: '0',
-                  border: OutlineInputBorder(),
-                  prefixIcon: Icon(Icons.attach_money),
-                  helperText:
-                      'Akan otomatis muncul di transaksi (dapat diubah)',
-                ),
-                keyboardType: TextInputType.number,
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  TextInputFormatter.withFunction((oldValue, newValue) {
-                    if (newValue.text.isEmpty) {
-                      return newValue;
-                    }
-                    final formattedValue = _formatCurrency(newValue.text);
-                    return TextEditingValue(
-                      text: formattedValue,
-                      selection: TextSelection.collapsed(
-                        offset: formattedValue.length,
-                      ),
-                    );
-                  }),
-                ],
-              ),
               const SizedBox(height: 32),
 
-              // Save Button
+              // Register Button
               ElevatedButton(
-                onPressed: _isSaving ? null : _saveSettings,
+                onPressed: _isSaving ? null : _handleRegister,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   backgroundColor: Theme.of(context).colorScheme.primary,
@@ -418,25 +281,56 @@ class _RegistrationPageState extends State<RegistrationPage> {
                             ),
                           ),
                           SizedBox(width: 12),
-                          Text('Menyimpan...', style: TextStyle(fontSize: 16)),
+                          Text(
+                            'Membuat Akun...',
+                            style: TextStyle(fontSize: 16),
+                          ),
                         ],
                       )
-                    : const Text(
-                        'Simpan & Mulai',
-                        style: TextStyle(fontSize: 16),
-                      ),
+                    : const Text('Daftar', style: TextStyle(fontSize: 16)),
+              ),
+              const SizedBox(height: 24),
+
+              // Divider
+              Row(
+                children: [
+                  const Expanded(child: Divider()),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    child: Text(
+                      'Sudah punya akun?',
+                      style: TextStyle(color: Colors.grey[600]),
+                    ),
+                  ),
+                  const Expanded(child: Divider()),
+                ],
               ),
               const SizedBox(height: 16),
 
-              // Info text
-              const Text(
-                'Catatan: Anda dapat mengubah pengaturan ini kapan saja dari menu pengaturan.',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey,
-                  fontStyle: FontStyle.italic,
+              // Login Button
+              OutlinedButton(
+                onPressed: _isSaving
+                    ? null
+                    : () {
+                        Navigator.of(context).pushReplacement(
+                          MaterialPageRoute(
+                            builder: (context) => const LoginPage(),
+                          ),
+                        );
+                      },
+                style: OutlinedButton.styleFrom(
+                  padding: const EdgeInsets.symmetric(vertical: 16),
+                  side: BorderSide(
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
                 ),
-                textAlign: TextAlign.center,
+                child: Text(
+                  'Kembali ke Login',
+                  style: TextStyle(
+                    fontSize: 16,
+                    color: Theme.of(context).colorScheme.primary,
+                  ),
+                ),
               ),
             ],
           ),

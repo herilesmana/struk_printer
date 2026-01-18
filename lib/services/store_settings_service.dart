@@ -31,6 +31,12 @@ class StoreSettingsService {
     await prefs.setBool(_keyIsRegistered, true);
   }
 
+  /// Save local registration flag
+  Future<void> saveLocalRegistrationFlag(bool value) async {
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool(_keyIsRegistered, value);
+  }
+
   /// Save store settings ke Firestore dengan user ID
   Future<bool> saveSettings(StoreSettings settings) async {
     try {
@@ -63,15 +69,39 @@ class StoreSettingsService {
   /// Get store settings dari Firestore
   Future<StoreSettings?> getSettings() async {
     try {
-      // Get store ID dari local storage
-      final storeId = await _getLocalStoreId();
+      final userId = _authService.currentUserId;
 
-      if (storeId == null) {
-        print('No store ID found in local storage');
+      if (userId == null) {
+        print('No user logged in. Cannot get store settings.');
         return null;
       }
 
-      // Get data dari Firestore
+      // Get store ID dari local storage
+      String? storeId = await _getLocalStoreId();
+
+      // Jika tidak ada store ID di local, cari berdasarkan userId
+      if (storeId == null) {
+        print('No store ID in local storage, searching by userId...');
+
+        final querySnapshot = await _firestore
+            .collection(_collectionName)
+            .where('userId', isEqualTo: userId)
+            .limit(1)
+            .get();
+
+        if (querySnapshot.docs.isEmpty) {
+          print('No store settings found for this user');
+          return null;
+        }
+
+        // Simpan store ID ke local untuk next time
+        storeId = querySnapshot.docs.first.id;
+        await _saveLocalStoreId(storeId);
+
+        return StoreSettings.fromFirestore(querySnapshot.docs.first);
+      }
+
+      // Get data dari Firestore menggunakan store ID
       final doc = await _firestore
           .collection(_collectionName)
           .doc(storeId)

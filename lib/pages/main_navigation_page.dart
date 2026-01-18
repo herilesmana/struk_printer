@@ -4,7 +4,7 @@ import '../services/store_settings_service.dart';
 import 'home_page.dart';
 import 'create_transaction_page.dart';
 import 'about_page.dart';
-import 'registration_page.dart';
+import 'login_page.dart';
 
 class MainNavigationPage extends StatefulWidget {
   const MainNavigationPage({super.key});
@@ -78,9 +78,9 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           // Close loading dialog
           Navigator.of(context).pop();
 
-          // Navigate to registration page
+          // Navigate to login page
           Navigator.of(context).pushAndRemoveUntil(
-            MaterialPageRoute(builder: (context) => const RegistrationPage()),
+            MaterialPageRoute(builder: (context) => const LoginPage()),
             (route) => false,
           );
 
