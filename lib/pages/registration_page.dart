@@ -4,7 +4,7 @@ import 'package:intl/intl.dart';
 import '../models/store_settings_model.dart';
 import '../services/store_settings_service.dart';
 import '../services/auth_service.dart';
-import 'create_transaction_page.dart';
+import 'main_navigation_page.dart';
 
 class RegistrationPage extends StatefulWidget {
   const RegistrationPage({super.key});
@@ -23,7 +23,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  
+
   // Controllers untuk Store
   final _namaTokoController = TextEditingController();
   final _nomorHpController = TextEditingController();
@@ -95,11 +95,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
           ),
         );
 
-        // Navigate to transaction page
+        // Navigate to main navigation page
         Navigator.of(context).pushReplacement(
-          MaterialPageRoute(
-            builder: (context) => const CreateTransactionPage(),
-          ),
+          MaterialPageRoute(builder: (context) => const MainNavigationPage()),
         );
       }
     } catch (e) {
@@ -184,10 +182,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
               // Akun Section
               const Text(
                 'Buat Akun',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
 
@@ -223,7 +218,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
                   prefixIcon: const Icon(Icons.lock),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscurePassword ? Icons.visibility_off : Icons.visibility,
+                      _obscurePassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
                     ),
                     onPressed: () {
                       setState(() {
@@ -255,7 +252,9 @@ class _RegistrationPageState extends State<RegistrationPage> {
                   prefixIcon: const Icon(Icons.lock_outline),
                   suffixIcon: IconButton(
                     icon: Icon(
-                      _obscureConfirmPassword ? Icons.visibility_off : Icons.visibility,
+                      _obscureConfirmPassword
+                          ? Icons.visibility_off
+                          : Icons.visibility,
                     ),
                     onPressed: () {
                       setState(() {
@@ -280,10 +279,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
               // Detail Toko Section
               const Text(
                 'Detail Toko',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
 
@@ -346,10 +342,7 @@ class _RegistrationPageState extends State<RegistrationPage> {
               // Footer & Default Settings Section
               const Text(
                 'Pengaturan Default',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
+                style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 12),
 
@@ -380,7 +373,8 @@ class _RegistrationPageState extends State<RegistrationPage> {
                   hintText: '0',
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.attach_money),
-                  helperText: 'Akan otomatis muncul di transaksi (dapat diubah)',
+                  helperText:
+                      'Akan otomatis muncul di transaksi (dapat diubah)',
                 ),
                 keyboardType: TextInputType.number,
                 inputFormatters: [
@@ -418,15 +412,13 @@ class _RegistrationPageState extends State<RegistrationPage> {
                             height: 20,
                             child: CircularProgressIndicator(
                               strokeWidth: 2,
-                              valueColor:
-                                  AlwaysStoppedAnimation<Color>(Colors.white),
+                              valueColor: AlwaysStoppedAnimation<Color>(
+                                Colors.white,
+                              ),
                             ),
                           ),
                           SizedBox(width: 12),
-                          Text(
-                            'Menyimpan...',
-                            style: TextStyle(fontSize: 16),
-                          ),
+                          Text('Menyimpan...', style: TextStyle(fontSize: 16)),
                         ],
                       )
                     : const Text(

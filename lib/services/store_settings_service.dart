@@ -6,7 +6,8 @@ import 'auth_service.dart';
 class StoreSettingsService {
   static const String _keyIsRegistered = 'is_registered';
   static const String _keyStoreId = 'store_id'; // Simpan store ID di local
-  static const String _collectionName = 'stores'; // Collection name di Firestore
+  static const String _collectionName =
+      'stores'; // Collection name di Firestore
 
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final AuthService _authService = AuthService();
@@ -34,7 +35,7 @@ class StoreSettingsService {
   Future<bool> saveSettings(StoreSettings settings) async {
     try {
       final userId = _authService.currentUserId;
-      
+
       if (userId == null) {
         print('No user logged in. Cannot save store settings.');
         return false;
@@ -42,13 +43,15 @@ class StoreSettingsService {
 
       // Tambahkan userId ke settings
       final settingsWithUser = settings.toMap()..['userId'] = userId;
-      
+
       // Tambahkan data ke Firestore
-      final docRef = await _firestore.collection(_collectionName).add(settingsWithUser);
-      
+      final docRef = await _firestore
+          .collection(_collectionName)
+          .add(settingsWithUser);
+
       // Simpan store ID ke local storage
       await _saveLocalStoreId(docRef.id);
-      
+
       print('Store settings saved to Firestore with ID: ${docRef.id}');
       return true;
     } catch (e) {
@@ -62,15 +65,18 @@ class StoreSettingsService {
     try {
       // Get store ID dari local storage
       final storeId = await _getLocalStoreId();
-      
+
       if (storeId == null) {
         print('No store ID found in local storage');
         return null;
       }
 
       // Get data dari Firestore
-      final doc = await _firestore.collection(_collectionName).doc(storeId).get();
-      
+      final doc = await _firestore
+          .collection(_collectionName)
+          .doc(storeId)
+          .get();
+
       if (!doc.exists) {
         print('Store document not found in Firestore');
         return null;
@@ -87,22 +93,20 @@ class StoreSettingsService {
   Future<bool> updateSettings(StoreSettings settings) async {
     try {
       final storeId = await _getLocalStoreId();
-      
+
       if (storeId == null) {
         print('No store ID found. Cannot update.');
         return false;
       }
 
       // Update dengan timestamp baru
-      final updatedSettings = settings.copyWith(
-        updatedAt: DateTime.now(),
-      );
+      final updatedSettings = settings.copyWith(updatedAt: DateTime.now());
 
       await _firestore
           .collection(_collectionName)
           .doc(storeId)
           .update(updatedSettings.toMap());
-      
+
       print('Store settings updated in Firestore');
       return true;
     } catch (e) {
@@ -115,7 +119,7 @@ class StoreSettingsService {
   Future<bool> clearSettings() async {
     try {
       final storeId = await _getLocalStoreId();
-      
+
       if (storeId != null) {
         // Hapus dari Firestore
         await _firestore.collection(_collectionName).doc(storeId).delete();
@@ -125,7 +129,7 @@ class StoreSettingsService {
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_keyStoreId);
       await prefs.setBool(_keyIsRegistered, false);
-      
+
       print('Store settings cleared from Firestore and local storage');
       return true;
     } catch (e) {

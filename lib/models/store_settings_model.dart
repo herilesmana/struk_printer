@@ -21,8 +21,8 @@ class StoreSettings {
     required this.defaultBiayaTambahan,
     DateTime? createdAt,
     DateTime? updatedAt,
-  })  : createdAt = createdAt ?? DateTime.now(),
-        updatedAt = updatedAt ?? DateTime.now();
+  }) : createdAt = createdAt ?? DateTime.now(),
+       updatedAt = updatedAt ?? DateTime.now();
 
   // Convert to Map for Firestore
   Map<String, dynamic> toMap() {
@@ -46,7 +46,8 @@ class StoreSettings {
       namaToko: map['namaToko'] ?? '',
       nomorHp: map['nomorHp'] ?? '',
       alamatToko: map['alamatToko'] ?? '',
-      footerMessage: map['footerMessage'] ?? 'Terima kasih atas kunjungan Anda!',
+      footerMessage:
+          map['footerMessage'] ?? 'Terima kasih atas kunjungan Anda!',
       defaultBiayaTambahan: (map['defaultBiayaTambahan'] ?? 0).toDouble(),
       createdAt: map['createdAt'] is Timestamp
           ? (map['createdAt'] as Timestamp).toDate()

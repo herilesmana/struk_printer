@@ -22,7 +22,7 @@ class AuthService {
         email: email,
         password: password,
       );
-      
+
       print('User registered successfully: ${credential.user?.uid}');
       return credential;
     } on FirebaseAuthException catch (e) {
@@ -44,7 +44,7 @@ class AuthService {
         email: email,
         password: password,
       );
-      
+
       print('User signed in successfully: ${credential.user?.uid}');
       return credential;
     } on FirebaseAuthException catch (e) {

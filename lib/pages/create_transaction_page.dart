@@ -81,8 +81,9 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
         _pesanTerimakasihController.text = settings.footerMessage;
         // Auto-fill biaya tambahan default
         if (settings.defaultBiayaTambahan > 0) {
-          _biayaTransaksiController.text =
-              _currencyFormatter.format(settings.defaultBiayaTambahan.toInt());
+          _biayaTransaksiController.text = _currencyFormatter.format(
+            settings.defaultBiayaTambahan.toInt(),
+          );
         }
       });
     }
@@ -238,8 +239,12 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
 
     try {
       // Parse amounts
-      final jumlahTransaksi = _parseAmount(_jumlahTransaksiController.text).toDouble();
-      final biayaTambahan = _parseAmount(_biayaTransaksiController.text).toDouble();
+      final jumlahTransaksi = _parseAmount(
+        _jumlahTransaksiController.text,
+      ).toDouble();
+      final biayaTambahan = _parseAmount(
+        _biayaTransaksiController.text,
+      ).toDouble();
 
       // Save ke Firebase dulu
       final transactionId = await _firebaseService.saveTransaction(
