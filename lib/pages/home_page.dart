@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../models/store_settings_model.dart';
 import '../services/store_settings_service.dart';
 import '../services/auth_service.dart';
+import 'edit_store_settings_page.dart';
 
 class HomePage extends StatefulWidget {
   const HomePage({super.key});
@@ -230,13 +231,20 @@ class _HomePageState extends State<HomePage> {
                     SizedBox(
                       width: double.infinity,
                       child: ElevatedButton.icon(
-                        onPressed: () {
-                          // TODO: Navigate to edit page
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Fitur edit akan segera hadir'),
+                        onPressed: () async {
+                          // Navigate to edit page
+                          final result = await Navigator.of(context).push(
+                            MaterialPageRoute(
+                              builder: (context) => EditStoreSettingsPage(
+                                storeSettings: _storeSettings!,
+                              ),
                             ),
                           );
+
+                          // Reload if edited successfully
+                          if (result == true) {
+                            _loadStoreSettings();
+                          }
                         },
                         icon: const Icon(Icons.edit),
                         label: const Text('Edit Informasi Toko'),

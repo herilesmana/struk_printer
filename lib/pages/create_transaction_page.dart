@@ -11,8 +11,6 @@ import 'package:pdf/widgets.dart' as pw;
 import 'package:intl/intl.dart';
 import '../services/firebase_service.dart';
 import '../services/store_settings_service.dart';
-import '../models/store_settings_model.dart';
-import '../pages/registration_page.dart';
 
 class CreateTransactionPage extends StatefulWidget {
   const CreateTransactionPage({super.key});
@@ -26,9 +24,6 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   final _currencyFormatter = NumberFormat('#,##0', 'id_ID');
   final _firebaseService = FirebaseService();
   final _settingsService = StoreSettingsService();
-
-  // Store settings
-  StoreSettings? _storeSettings;
 
   // Header - Detail Toko
   final _namaTokoController = TextEditingController();
@@ -73,7 +68,6 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     final settings = await _settingsService.getSettings();
     if (settings != null) {
       setState(() {
-        _storeSettings = settings;
         // Auto-fill detail toko
         _namaTokoController.text = settings.namaToko;
         _nomorHpController.text = settings.nomorHp;
@@ -777,7 +771,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     );
   }
 
-  // SECTION 1: Header - Detail Toko
+  // SECTION 1: Header - Detail Toko (Text Only - Compact)
   Widget _buildHeaderSection() {
     return Card(
       elevation: 2,
@@ -790,61 +784,50 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
               children: [
                 Icon(Icons.store, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
-                const Text(
-                  '1. Header - Detail Toko',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                const Expanded(
+                  child: Text(
+                    '1. Header - Detail Toko',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.info_outline, size: 20),
+                  tooltip: 'Edit di menu Home',
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Untuk edit header, buka menu Home → Edit Informasi Toko',
+                        ),
+                        duration: Duration(seconds: 3),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
-            const Divider(height: 24),
-            TextFormField(
-              controller: _namaTokoController,
-              decoration: const InputDecoration(
-                labelText: 'Nama Toko',
-                hintText: 'Contoh: Toko Berkah Jaya',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.business),
-              ),
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Nama toko harus diisi';
-                }
-                return null;
-              },
+            const Divider(height: 16),
+            const SizedBox(height: 8),
+            // Display store info as text only
+            Text(
+              _namaTokoController.text.isNotEmpty
+                  ? _namaTokoController.text
+                  : 'Nama Toko',
+              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _nomorHpController,
-              decoration: const InputDecoration(
-                labelText: 'Nomor HP/Telepon',
-                hintText: 'Contoh: 081234567890',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.phone),
-              ),
-              keyboardType: TextInputType.phone,
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Nomor HP harus diisi';
-                }
-                return null;
-              },
+            const SizedBox(height: 4),
+            Text(
+              _nomorHpController.text.isNotEmpty
+                  ? _nomorHpController.text
+                  : 'Nomor HP',
+              style: TextStyle(fontSize: 14, color: Colors.grey[700]),
             ),
-            const SizedBox(height: 12),
-            TextFormField(
-              controller: _alamatTokoController,
-              decoration: const InputDecoration(
-                labelText: 'Alamat Toko',
-                hintText: 'Contoh: Jl. Raya No. 123, Jakarta',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.location_on),
-              ),
-              maxLines: 2,
-              validator: (value) {
-                if (value == null || value.isEmpty) {
-                  return 'Alamat toko harus diisi';
-                }
-                return null;
-              },
+            const SizedBox(height: 4),
+            Text(
+              _alamatTokoController.text.isNotEmpty
+                  ? _alamatTokoController.text
+                  : 'Alamat Toko',
+              style: TextStyle(fontSize: 14, color: Colors.grey[700]),
             ),
           ],
         ),
@@ -1042,7 +1025,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     );
   }
 
-  // SECTION 4: Footer - Terimakasih
+  // SECTION 4: Footer - Terimakasih (Text Only - Compact)
   Widget _buildFooterSection() {
     return Card(
       elevation: 2,
@@ -1058,22 +1041,40 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
                   color: Theme.of(context).colorScheme.primary,
                 ),
                 const SizedBox(width: 8),
-                const Text(
-                  '4. Footer - Pesan Terima Kasih',
-                  style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                const Expanded(
+                  child: Text(
+                    '4. Footer - Pesan Terima Kasih',
+                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
+                  ),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.info_outline, size: 20),
+                  tooltip: 'Edit di menu Home',
+                  onPressed: () {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      const SnackBar(
+                        content: Text(
+                          'Untuk edit footer, buka menu Home → Edit Informasi Toko',
+                        ),
+                        duration: Duration(seconds: 3),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
-            const Divider(height: 24),
-            TextFormField(
-              controller: _pesanTerimakasihController,
-              decoration: const InputDecoration(
-                labelText: 'Pesan Terima Kasih',
-                hintText: 'Contoh: Terima kasih atas kunjungan Anda!',
-                border: OutlineInputBorder(),
-                prefixIcon: Icon(Icons.message),
+            const Divider(height: 16),
+            const SizedBox(height: 8),
+            // Display footer message as text only
+            Text(
+              _pesanTerimakasihController.text.isNotEmpty
+                  ? _pesanTerimakasihController.text
+                  : 'Terima kasih atas kunjungan Anda!',
+              style: TextStyle(
+                fontSize: 14,
+                color: Colors.grey[700],
+                fontStyle: FontStyle.italic,
               ),
-              maxLines: 3,
             ),
           ],
         ),
