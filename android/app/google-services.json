@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "678269596709",
+    "project_id": "struk-printer",
+    "storage_bucket": "struk-printer.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:678269596709:android:d204342562a3d128f27bcc",
+        "android_client_info": {
+          "package_name": "com.akademicoding.struk_printer"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCUyIhXtAuVv_lQqcE5WexbJHH9zTIJQFY"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

@@ -1,4 +1,4 @@
-package com.example.struk_printer
+package com.akademicoding.struk_printer
 
 import io.flutter.embedding.android.FlutterActivity
 

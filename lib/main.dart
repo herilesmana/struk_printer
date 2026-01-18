@@ -1,6 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:firebase_core/firebase_core.dart';
+import 'pages/create_transaction_page.dart';
 
-void main() {
+void main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Firebase
+  try {
+    await Firebase.initializeApp();
+    print('Firebase initialized successfully');
+  } catch (e) {
+    print('Error initializing Firebase: $e');
+    print('Note: Setup Firebase config terlebih dahulu. Lihat FIREBASE_SETUP.md');
+  }
+
   runApp(const MyApp());
 }
 
@@ -56,15 +69,11 @@ class MyHomePage extends StatefulWidget {
 class _MyHomePageState extends State<MyHomePage> {
   int _counter = 0;
 
-  void _incrementCounter() {
-    setState(() {
-      // This call to setState tells the Flutter framework that something has
-      // changed in this State, which causes it to rerun the build method below
-      // so that the display can reflect the updated values. If we changed
-      // _counter without calling setState(), then the build method would not be
-      // called again, and so nothing would appear to happen.
-      _counter++;
-    });
+  void _buatTransaksi() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (context) => const CreateTransactionPage()),
+    );
   }
 
   @override
@@ -113,8 +122,8 @@ class _MyHomePageState extends State<MyHomePage> {
         ),
       ),
       floatingActionButton: FloatingActionButton(
-        onPressed: _incrementCounter,
-        tooltip: 'Increment',
+        onPressed: _buatTransaksi,
+        tooltip: 'Buat Transaksi',
         child: const Icon(Icons.add),
       ),
     );
