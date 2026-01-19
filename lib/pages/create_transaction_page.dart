@@ -391,8 +391,17 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
           ),
         );
 
-        // Reset form setelah berhasil
-        _resetForm();
+        // Jika dibuka dari shared image (initialImagePath ada), pop kembali
+        if (widget.initialImagePath != null) {
+          // Tunggu sebentar agar snackbar terlihat
+          await Future.delayed(const Duration(seconds: 1));
+          if (mounted) {
+            Navigator.of(context).pop();
+          }
+        } else {
+          // Reset form setelah berhasil jika bukan dari shared image
+          _resetForm();
+        }
       }
     } catch (e) {
       if (mounted) {
