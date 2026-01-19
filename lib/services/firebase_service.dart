@@ -27,6 +27,7 @@ class FirebaseService {
 
   /// Simpan transaction ke Firestore dan upload image ke Storage
   Future<String?> saveTransaction({
+    required int transactionNumber,
     required String namaToko,
     required String nomorHp,
     required String alamatToko,
@@ -62,6 +63,7 @@ class FirebaseService {
       // Create transaction model
       final transaction = TransactionModel(
         id: transactionId,
+        transactionNumber: transactionNumber,
         namaToko: namaToko,
         nomorHp: nomorHp,
         alamatToko: alamatToko,

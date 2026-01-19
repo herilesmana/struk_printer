@@ -58,6 +58,9 @@ dependencies:
   
   # Google Fonts
   google_fonts: ^6.2.1
+  
+  # HTTP client
+  http: ^1.2.0
 
 dev_dependencies:
   flutter_test:

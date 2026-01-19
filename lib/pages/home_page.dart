@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:printing/printing.dart';
+import 'package:pdf/pdf.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:http/http.dart' as http;
 import '../models/store_settings_model.dart';
 import '../models/transaction_model.dart';
 import '../services/store_settings_service.dart';
@@ -462,6 +466,11 @@ class _HomePageState extends State<HomePage> {
                   ],
 
                   _buildDetailRow(
+                    'No. Transaksi',
+                    '#${transaction.transactionNumber.toString()}',
+                  ),
+                  const Divider(),
+                  _buildDetailRow(
                     'Tanggal',
                     DateFormat(
                       'dd MMM yyyy, HH:mm',
@@ -501,12 +510,233 @@ class _HomePageState extends State<HomePage> {
                       fontStyle: FontStyle.italic,
                     ),
                   ),
+                  const SizedBox(height: 24),
+                  // Print Button
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(context);
+                        _reprintTransaction(transaction);
+                      },
+                      icon: const Icon(Icons.print),
+                      label: const Text('Cetak Ulang Struk'),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(vertical: 16),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
                 ],
               ),
             );
           },
         );
       },
+    );
+  }
+
+  // Reprint transaction
+  Future<void> _reprintTransaction(TransactionModel transaction) async {
+    try {
+      // Show loading
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(child: CircularProgressIndicator()),
+      );
+
+      // Generate PDF
+      final pdf = await _generatePDFFromTransaction(transaction);
+
+      // Close loading
+      if (mounted) Navigator.of(context).pop();
+
+      // Print PDF
+      await Printing.layoutPdf(
+        onLayout: (PdfPageFormat format) async => pdf.save(),
+      );
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Struk berhasil dicetak ulang!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      // Close loading if error
+      if (mounted) Navigator.of(context).pop();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mencetak: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  // Generate PDF from existing transaction
+  Future<pw.Document> _generatePDFFromTransaction(
+    TransactionModel transaction,
+  ) async {
+    final pdf = pw.Document();
+
+    // Download image if available
+    pw.ImageProvider? imageProvider;
+    if (transaction.imageUrl != null) {
+      try {
+        final response = await http.get(Uri.parse(transaction.imageUrl!));
+        if (response.statusCode == 200) {
+          imageProvider = pw.MemoryImage(response.bodyBytes);
+        }
+      } catch (e) {
+        print('Error downloading image: $e');
+      }
+    }
+
+    pdf.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.roll80,
+        build: (pw.Context context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.center,
+            children: [
+              // HEADER - Info Toko
+              pw.Text(
+                (_storeSettings?.namaToko ?? 'NAMA TOKO').toUpperCase(),
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+                textAlign: pw.TextAlign.center,
+              ),
+              pw.SizedBox(height: 8),
+              pw.Text(
+                _storeSettings?.alamatToko ?? 'Alamat Toko',
+                style: const pw.TextStyle(fontSize: 10),
+                textAlign: pw.TextAlign.center,
+              ),
+              pw.SizedBox(height: 4),
+              pw.Text(
+                'Telp: ${_storeSettings?.nomorHp ?? '-'}',
+                style: const pw.TextStyle(fontSize: 10),
+                textAlign: pw.TextAlign.center,
+              ),
+              pw.SizedBox(height: 8),
+              pw.Divider(),
+              pw.SizedBox(height: 8),
+
+              // DATE/TIME & TRANSACTION NUMBER
+              pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 5),
+                child: pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text(
+                      DateFormat(
+                        'dd/MM/yyyy HH:mm',
+                      ).format(transaction.createdAt),
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                    pw.Text(
+                      '#${transaction.transactionNumber.toString()}',
+                      style: pw.TextStyle(
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 8),
+              pw.Divider(),
+              pw.SizedBox(height: 8),
+
+              // FOTO/GAMBAR STRUK
+              if (imageProvider != null) ...[
+                pw.Image(imageProvider, width: 200),
+                pw.SizedBox(height: 12),
+              ],
+
+              // Detail Transaksi
+              pw.Divider(),
+              pw.SizedBox(height: 8),
+              _buildPdfRow(
+                'Jumlah Transaksi',
+                'Rp ${_currencyFormatter.format(transaction.jumlahTransaksi.toInt())}',
+              ),
+              _buildPdfRow(
+                'Biaya Admin',
+                'Rp ${_currencyFormatter.format(transaction.biayaTambahan.toInt())}',
+              ),
+              pw.SizedBox(height: 4),
+              pw.Divider(),
+              pw.SizedBox(height: 4),
+              _buildPdfRow(
+                'TOTAL',
+                'Rp ${_currencyFormatter.format(transaction.total.toInt())}',
+                isBold: true,
+              ),
+              pw.SizedBox(height: 8),
+              pw.Divider(),
+
+              // FOOTER - Pesan Terima Kasih
+              pw.SizedBox(height: 12),
+              pw.Text(
+                transaction.pesanTerimakasih,
+                style: pw.TextStyle(
+                  fontSize: 12,
+                  fontStyle: pw.FontStyle.italic,
+                ),
+                textAlign: pw.TextAlign.center,
+              ),
+              pw.SizedBox(height: 8),
+              pw.Text(
+                transaction.createdAt.toString().substring(0, 19),
+                style: const pw.TextStyle(fontSize: 8),
+                textAlign: pw.TextAlign.center,
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    return pdf;
+  }
+
+  pw.Widget _buildPdfRow(String label, String value, {bool isBold = false}) {
+    return pw.Padding(
+      padding: const pw.EdgeInsets.symmetric(vertical: 2, horizontal: 5),
+      child: pw.Row(
+        mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+        children: [
+          pw.Text(
+            label,
+            style: pw.TextStyle(
+              fontSize: isBold ? 14 : 12,
+              fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
+            ),
+          ),
+          pw.Text(
+            value,
+            style: pw.TextStyle(
+              fontSize: isBold ? 14 : 12,
+              fontWeight: isBold ? pw.FontWeight.bold : pw.FontWeight.normal,
+            ),
+          ),
+        ],
+      ),
     );
   }
 

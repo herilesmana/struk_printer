@@ -350,6 +350,9 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     try {
       // Get transaction number
       _currentTransactionNumber = await _getNextTransactionNumber();
+      print(
+        'Transaction number for new transaction: $_currentTransactionNumber',
+      );
 
       // Parse amounts
       final jumlahTransaksi = _parseAmount(
@@ -359,20 +362,37 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
         _biayaTransaksiController.text,
       ).toDouble();
 
+      // Get image bytes untuk upload ke Firebase
+      Uint8List? imageBytes;
+      if (_selectedImageBytes != null) {
+        imageBytes = _selectedImageBytes;
+        print('Using _selectedImageBytes: ${imageBytes!.length} bytes');
+      } else if (_selectedImage != null) {
+        imageBytes = await _selectedImage!.readAsBytes();
+        print('Read from _selectedImage file: ${imageBytes.length} bytes');
+      } else {
+        print('No image selected');
+      }
+
       // Save ke Firebase dulu
       final transactionId = await _firebaseService.saveTransaction(
+        transactionNumber: _currentTransactionNumber,
         namaToko: _namaTokoController.text,
         nomorHp: _nomorHpController.text,
         alamatToko: _alamatTokoController.text,
         jumlahTransaksi: jumlahTransaksi,
         biayaTambahan: biayaTambahan,
         pesanTerimakasih: _pesanTerimakasihController.text,
-        imageBytes: _selectedImageBytes,
+        imageBytes: imageBytes,
       );
 
       if (transactionId == null) {
         throw Exception('Gagal menyimpan transaksi');
       }
+
+      print(
+        'Generating PDF with transaction number: $_currentTransactionNumber',
+      );
 
       // Generate PDF setelah berhasil save
       final pdf = await _generatePDF();
@@ -502,7 +522,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
 
               // DATE/TIME & TRANSACTION NUMBER
               pw.Padding(
-                padding: const pw.EdgeInsets.symmetric(horizontal: 20),
+                padding: const pw.EdgeInsets.symmetric(horizontal: 5),
                 child: pw.Row(
                   mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
                   children: [
@@ -588,7 +608,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
 
   pw.Widget _buildPDFRow(String label, String value, {bool isBold = false}) {
     return pw.Padding(
-      padding: const pw.EdgeInsets.symmetric(vertical: 2, horizontal: 20),
+      padding: const pw.EdgeInsets.symmetric(vertical: 2, horizontal: 5),
       child: pw.Row(
         mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
         children: [

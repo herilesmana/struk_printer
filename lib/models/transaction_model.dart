@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 class TransactionModel {
   final String id;
+  final int transactionNumber;
   final String namaToko;
   final String nomorHp;
   final String alamatToko;
@@ -14,6 +15,7 @@ class TransactionModel {
 
   TransactionModel({
     required this.id,
+    required this.transactionNumber,
     required this.namaToko,
     required this.nomorHp,
     required this.alamatToko,
@@ -29,6 +31,7 @@ class TransactionModel {
   Map<String, dynamic> toMap() {
     return {
       'id': id,
+      'transactionNumber': transactionNumber,
       'namaToko': namaToko,
       'nomorHp': nomorHp,
       'alamatToko': alamatToko,
@@ -45,6 +48,7 @@ class TransactionModel {
   factory TransactionModel.fromMap(Map<String, dynamic> map) {
     return TransactionModel(
       id: map['id'] ?? '',
+      transactionNumber: map['transactionNumber'] ?? 0,
       namaToko: map['namaToko'] ?? '',
       nomorHp: map['nomorHp'] ?? '',
       alamatToko: map['alamatToko'] ?? '',
