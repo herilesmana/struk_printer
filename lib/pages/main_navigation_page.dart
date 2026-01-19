@@ -24,6 +24,30 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
     const AboutPage(),
   ];
 
+  @override
+  void initState() {
+    super.initState();
+    _checkSharedImage();
+  }
+
+  Future<void> _checkSharedImage() async {
+    // Check if there's a shared image waiting to be processed
+    await Future.delayed(const Duration(milliseconds: 300));
+    final sharedImagePath = await _settingsService.getSharedImagePath();
+    if (sharedImagePath != null && sharedImagePath.isNotEmpty && mounted) {
+      // Clear the saved path
+      await _settingsService.clearSharedImagePath();
+
+      // Navigate to create transaction page with the shared image
+      Navigator.of(context).push(
+        MaterialPageRoute(
+          builder: (context) =>
+              CreateTransactionPage(initialImagePath: sharedImagePath),
+        ),
+      );
+    }
+  }
+
   void _onTabTapped(int index) {
     if (index == 3) {
       // Logout tapped

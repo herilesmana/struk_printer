@@ -6,6 +6,8 @@ import 'auth_service.dart';
 class StoreSettingsService {
   static const String _keyIsRegistered = 'is_registered';
   static const String _keyStoreId = 'store_id'; // Simpan store ID di local
+  static const String _keySharedImagePath =
+      'shared_image_path'; // Untuk shared image
   static const String _collectionName =
       'stores'; // Collection name di Firestore
 
@@ -158,6 +160,39 @@ class StoreSettingsService {
     } catch (e) {
       print('Error clearing settings: $e');
       return false;
+    }
+  }
+
+  /// Save shared image path to local storage
+  Future<void> saveSharedImagePath(String imagePath) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(_keySharedImagePath, imagePath);
+      print('Shared image path saved: $imagePath');
+    } catch (e) {
+      print('Error saving shared image path: $e');
+    }
+  }
+
+  /// Get shared image path from local storage
+  Future<String?> getSharedImagePath() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      return prefs.getString(_keySharedImagePath);
+    } catch (e) {
+      print('Error getting shared image path: $e');
+      return null;
+    }
+  }
+
+  /// Clear shared image path from local storage
+  Future<void> clearSharedImagePath() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.remove(_keySharedImagePath);
+      print('Shared image path cleared');
+    } catch (e) {
+      print('Error clearing shared image path: $e');
     }
   }
 }

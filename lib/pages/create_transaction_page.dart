@@ -15,7 +15,9 @@ import '../services/store_settings_service.dart';
 import '../widgets/modern_app_bar.dart';
 
 class CreateTransactionPage extends StatefulWidget {
-  const CreateTransactionPage({super.key});
+  final String? initialImagePath;
+
+  const CreateTransactionPage({super.key, this.initialImagePath});
 
   @override
   State<CreateTransactionPage> createState() => _CreateTransactionPageState();
@@ -55,6 +57,11 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   void initState() {
     super.initState();
     _loadStoreSettings();
+
+    // Load shared image if provided
+    if (widget.initialImagePath != null) {
+      _loadSharedImage(widget.initialImagePath!);
+    }
   }
 
   @override
@@ -85,6 +92,77 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
           );
         }
       });
+    }
+  }
+
+  // Load shared image dari external share
+  Future<void> _loadSharedImage(String imagePath) async {
+    try {
+      Uint8List? imageBytes;
+
+      // Check if it's a content URI (Android)
+      if (imagePath.startsWith('content://')) {
+        // Use platform channel to read content URI bytes
+        imageBytes = await _readContentUri(imagePath);
+      } else if (imagePath.startsWith('file://')) {
+        // Remove file:// prefix and read as regular file
+        final filePath = imagePath.replaceFirst('file://', '');
+        final imageFile = File(filePath);
+        if (await imageFile.exists()) {
+          imageBytes = await imageFile.readAsBytes();
+        }
+      } else {
+        // It's a regular file path
+        final imageFile = File(imagePath);
+        if (await imageFile.exists()) {
+          imageBytes = await imageFile.readAsBytes();
+        }
+      }
+
+      if (imageBytes != null && mounted) {
+        // Show crop dialog for shared image
+        final croppedBytes = await _showCropDialog(imageBytes);
+
+        if (croppedBytes != null) {
+          setState(() {
+            if (kIsWeb) {
+              _selectedImageBytes = croppedBytes;
+            } else {
+              _saveCroppedImageNative(croppedBytes);
+            }
+          });
+        }
+      } else if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal membaca gambar yang dibagikan')),
+        );
+      }
+    } catch (e) {
+      print('Error loading shared image: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Gagal memuat gambar yang dibagikan: $e')),
+        );
+      }
+    }
+  }
+
+  // Read content URI bytes via platform channel
+  Future<Uint8List?> _readContentUri(String uri) async {
+    try {
+      const platform = MethodChannel('com.akademicoding.struk_printer/share');
+      final result = await platform.invokeMethod('readContentUri', {
+        'uri': uri,
+      });
+      if (result is Uint8List) {
+        return result;
+      } else if (result is List) {
+        return Uint8List.fromList(List<int>.from(result));
+      }
+      return null;
+    } catch (e) {
+      print('Error reading content URI via platform channel: $e');
+      return null;
     }
   }
 

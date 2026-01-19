@@ -1,10 +1,16 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'services/auth_service.dart';
 import 'services/store_settings_service.dart';
 import 'pages/login_page.dart';
 import 'pages/setup_store_page.dart';
 import 'pages/main_navigation_page.dart';
+import 'pages/create_transaction_page.dart';
+
+// Global navigator key untuk navigate dari shared intent
+final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -29,6 +35,7 @@ class MyApp extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return MaterialApp(
+      navigatorKey: navigatorKey,
       title: 'Struk Printer',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
@@ -51,11 +58,36 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> {
   final _authService = AuthService();
   final _settingsService = StoreSettingsService();
+  static const platform = MethodChannel(
+    'com.akademicoding.struk_printer/share',
+  );
 
   @override
   void initState() {
     super.initState();
     _checkAuthentication();
+    _initSharingIntent();
+  }
+
+  void _initSharingIntent() async {
+    // Check if app was opened with a shared image
+    await Future.delayed(const Duration(milliseconds: 500));
+    try {
+      final String? sharedImagePath = await platform.invokeMethod(
+        'getSharedImage',
+      );
+      if (sharedImagePath != null && sharedImagePath.isNotEmpty) {
+        // Save to shared preferences instead of navigating immediately
+        await _settingsService.saveSharedImagePath(sharedImagePath);
+      }
+    } catch (e) {
+      print('Error getting shared image: $e');
+    }
+  }
+
+  @override
+  void dispose() {
+    super.dispose();
   }
 
   Future<void> _checkAuthentication() async {
