@@ -12,7 +12,6 @@ import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firebase_service.dart';
 import '../services/store_settings_service.dart';
-import '../services/auth_service.dart';
 
 class CreateTransactionPage extends StatefulWidget {
   const CreateTransactionPage({super.key});
@@ -26,7 +25,6 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   final _currencyFormatter = NumberFormat('#,##0', 'id_ID');
   final _firebaseService = FirebaseService();
   final _settingsService = StoreSettingsService();
-  final _authService = AuthService();
 
   // Transaction number
   int _currentTransactionNumber = 0;
@@ -103,13 +101,13 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   }
 
   Future<int> _getNextTransactionNumber() async {
-    final userId = _authService.currentUser?.uid;
-    if (userId == null) return 0;
+    final storeId = await _settingsService.getLocalStoreId();
+    if (storeId == null) return 0;
 
     final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
     final docRef = FirebaseFirestore.instance
-        .collection('users')
-        .doc(userId)
+        .collection('stores')
+        .doc(storeId)
         .collection('transaction_counters')
         .doc(today);
 

@@ -4,15 +4,26 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:uuid/uuid.dart';
 import '../models/transaction_model.dart';
 import '../utils/image_compressor.dart';
+import 'store_settings_service.dart';
 
 class FirebaseService {
   final FirebaseFirestore _firestore = FirebaseFirestore.instance;
   final FirebaseStorage _storage = FirebaseStorage.instance;
   final Uuid _uuid = const Uuid();
+  final StoreSettingsService _storeService = StoreSettingsService();
 
-  /// Collection reference untuk transactions
-  CollectionReference get _transactionsCollection =>
-      _firestore.collection('transactions');
+  /// Get collection reference untuk transactions (di dalam store)
+  Future<CollectionReference?> _getTransactionsCollection() async {
+    final storeId = await _storeService.getLocalStoreId();
+    if (storeId == null) {
+      print('No store ID found');
+      return null;
+    }
+    return _firestore
+        .collection('stores')
+        .doc(storeId)
+        .collection('transactions');
+  }
 
   /// Simpan transaction ke Firestore dan upload image ke Storage
   Future<String?> saveTransaction({
@@ -25,6 +36,12 @@ class FirebaseService {
     Uint8List? imageBytes,
   }) async {
     try {
+      final transactionsCollection = await _getTransactionsCollection();
+      if (transactionsCollection == null) {
+        print('Cannot get transactions collection');
+        return null;
+      }
+
       // Generate ID unik
       final String transactionId = _uuid.v4();
 
@@ -56,8 +73,8 @@ class FirebaseService {
         createdAt: DateTime.now(),
       );
 
-      // Save ke Firestore
-      await _transactionsCollection.doc(transactionId).set(transaction.toMap());
+      // Save ke Firestore subcollection
+      await transactionsCollection.doc(transactionId).set(transaction.toMap());
 
       print('Transaction saved successfully: $transactionId');
       return transactionId;
@@ -110,17 +127,20 @@ class FirebaseService {
   }
 
   /// Get semua transactions (sorted by date, newest first)
-  Stream<List<TransactionModel>> getTransactions({int? limit}) {
-    Query query = _transactionsCollection.orderBy(
-      'createdAt',
-      descending: true,
-    );
+  Stream<List<TransactionModel>> getTransactions({int? limit}) async* {
+    final transactionsCollection = await _getTransactionsCollection();
+    if (transactionsCollection == null) {
+      yield [];
+      return;
+    }
+
+    Query query = transactionsCollection.orderBy('createdAt', descending: true);
 
     if (limit != null) {
       query = query.limit(limit);
     }
 
-    return query.snapshots().map((snapshot) {
+    yield* query.snapshots().map((snapshot) {
       return snapshot.docs
           .map((doc) => TransactionModel.fromFirestore(doc))
           .toList();
@@ -130,7 +150,12 @@ class FirebaseService {
   /// Get single transaction by ID
   Future<TransactionModel?> getTransaction(String id) async {
     try {
-      final doc = await _transactionsCollection.doc(id).get();
+      final transactionsCollection = await _getTransactionsCollection();
+      if (transactionsCollection == null) {
+        return null;
+      }
+
+      final doc = await transactionsCollection.doc(id).get();
       if (doc.exists) {
         return TransactionModel.fromFirestore(doc);
       }
@@ -144,6 +169,11 @@ class FirebaseService {
   /// Delete transaction (dengan image nya juga)
   Future<bool> deleteTransaction(String id) async {
     try {
+      final transactionsCollection = await _getTransactionsCollection();
+      if (transactionsCollection == null) {
+        return false;
+      }
+
       // Get transaction dulu untuk dapat imageUrl
       final transaction = await getTransaction(id);
 
@@ -160,7 +190,7 @@ class FirebaseService {
       }
 
       // Delete document dari Firestore
-      await _transactionsCollection.doc(id).delete();
+      await transactionsCollection.doc(id).delete();
       print('Transaction deleted: $id');
       return true;
     } catch (e) {
@@ -172,7 +202,12 @@ class FirebaseService {
   /// Update transaction (optional)
   Future<bool> updateTransaction(TransactionModel transaction) async {
     try {
-      await _transactionsCollection
+      final transactionsCollection = await _getTransactionsCollection();
+      if (transactionsCollection == null) {
+        return false;
+      }
+
+      await transactionsCollection
           .doc(transaction.id)
           .update(transaction.toMap());
       print('Transaction updated: ${transaction.id}');
@@ -186,7 +221,12 @@ class FirebaseService {
   /// Get statistics (optional - untuk dashboard)
   Future<Map<String, dynamic>> getStatistics() async {
     try {
-      final snapshot = await _transactionsCollection.get();
+      final transactionsCollection = await _getTransactionsCollection();
+      if (transactionsCollection == null) {
+        return {};
+      }
+
+      final snapshot = await transactionsCollection.get();
       final transactions = snapshot.docs
           .map((doc) => TransactionModel.fromFirestore(doc))
           .toList();

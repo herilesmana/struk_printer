@@ -18,8 +18,8 @@ class StoreSettingsService {
     return prefs.getBool(_keyIsRegistered) ?? false;
   }
 
-  /// Get store ID dari local storage
-  Future<String?> _getLocalStoreId() async {
+  /// Get store ID dari local storage (public untuk diakses service lain)
+  Future<String?> getLocalStoreId() async {
     final prefs = await SharedPreferences.getInstance();
     return prefs.getString(_keyStoreId);
   }
@@ -77,7 +77,7 @@ class StoreSettingsService {
       }
 
       // Get store ID dari local storage
-      String? storeId = await _getLocalStoreId();
+      String? storeId = await getLocalStoreId();
 
       // Jika tidak ada store ID di local, cari berdasarkan userId
       if (storeId == null) {
@@ -122,7 +122,7 @@ class StoreSettingsService {
   /// Update store settings di Firestore
   Future<bool> updateSettings(StoreSettings settings) async {
     try {
-      final storeId = await _getLocalStoreId();
+      final storeId = await getLocalStoreId();
 
       if (storeId == null) {
         print('No store ID found. Cannot update.');
