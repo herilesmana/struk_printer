@@ -23,7 +23,7 @@ class _HomePageState extends State<HomePage> {
   final _settingsService = StoreSettingsService();
   final _firebaseService = FirebaseService();
   final _authService = AuthService();
-  final _currencyFormatter = NumberFormat('#,##0');
+  final _currencyFormatter = NumberFormat('#,##0', 'id_ID');
 
   StoreSettings? _storeSettings;
   bool _isLoading = true;
