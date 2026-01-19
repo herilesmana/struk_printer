@@ -318,7 +318,7 @@ class _SetupStorePageState extends State<SetupStorePage> {
               TextFormField(
                 controller: _biayaTambahanController,
                 decoration: const InputDecoration(
-                  labelText: 'Biaya Tambahan Default',
+                  labelText: 'Biaya Admin Default',
                   hintText: '0',
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.attach_money),

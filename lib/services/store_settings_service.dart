@@ -145,22 +145,15 @@ class StoreSettingsService {
     }
   }
 
-  /// Clear all settings (hapus dari Firestore dan local)
+  /// Clear all settings (HANYA clear local storage, TIDAK hapus dari Firestore)
   Future<bool> clearSettings() async {
     try {
-      final storeId = await _getLocalStoreId();
-
-      if (storeId != null) {
-        // Hapus dari Firestore
-        await _firestore.collection(_collectionName).doc(storeId).delete();
-      }
-
-      // Clear local storage
+      // HANYA clear local storage, data di Firestore tetap ada
       final prefs = await SharedPreferences.getInstance();
       await prefs.remove(_keyStoreId);
       await prefs.setBool(_keyIsRegistered, false);
 
-      print('Store settings cleared from Firestore and local storage');
+      print('Store settings cleared from local storage (Firestore data kept)');
       return true;
     } catch (e) {
       print('Error clearing settings: $e');

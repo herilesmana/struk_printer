@@ -252,7 +252,7 @@ class _EditStoreSettingsPageState extends State<EditStoreSettingsPage> {
               TextFormField(
                 controller: _biayaTambahanController,
                 decoration: const InputDecoration(
-                  labelText: 'Biaya Tambahan Default',
+                  labelText: 'Biaya Admin Default',
                   hintText: '0',
                   border: OutlineInputBorder(),
                   prefixIcon: Icon(Icons.attach_money),

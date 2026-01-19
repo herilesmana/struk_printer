@@ -192,7 +192,7 @@ class _HomePageState extends State<HomePage> {
                     const SizedBox(height: 12),
                     _buildInfoCard(
                       icon: Icons.attach_money,
-                      title: 'Default Biaya Tambahan',
+                      title: 'Default Biaya Admin',
                       value:
                           'Rp ${_currencyFormatter.format(_storeSettings!.defaultBiayaTambahan.toInt())}',
                       iconColor: Colors.orange,

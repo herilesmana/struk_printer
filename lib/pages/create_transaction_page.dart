@@ -9,8 +9,10 @@ import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:intl/intl.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firebase_service.dart';
 import '../services/store_settings_service.dart';
+import '../services/auth_service.dart';
 
 class CreateTransactionPage extends StatefulWidget {
   const CreateTransactionPage({super.key});
@@ -24,6 +26,10 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   final _currencyFormatter = NumberFormat('#,##0', 'id_ID');
   final _firebaseService = FirebaseService();
   final _settingsService = StoreSettingsService();
+  final _authService = AuthService();
+
+  // Transaction number
+  int _currentTransactionNumber = 0;
 
   // Header - Detail Toko
   final _namaTokoController = TextEditingController();
@@ -94,6 +100,39 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     // Remove dots (thousand separator) and parse
     final cleaned = text.replaceAll('.', '');
     return double.tryParse(cleaned) ?? 0;
+  }
+
+  Future<int> _getNextTransactionNumber() async {
+    final userId = _authService.currentUser?.uid;
+    if (userId == null) return 0;
+
+    final today = DateFormat('yyyy-MM-dd').format(DateTime.now());
+    final docRef = FirebaseFirestore.instance
+        .collection('users')
+        .doc(userId)
+        .collection('transaction_counters')
+        .doc(today);
+
+    try {
+      return await FirebaseFirestore.instance.runTransaction<int>((
+        transaction,
+      ) async {
+        final snapshot = await transaction.get(docRef);
+        final newCount =
+            (snapshot.exists ? (snapshot.data()?['count'] ?? 0) : 0) + 1;
+
+        transaction.set(docRef, {
+          'count': newCount,
+          'date': today,
+          'lastUpdated': FieldValue.serverTimestamp(),
+        });
+
+        return newCount;
+      });
+    } catch (e) {
+      print('Error getting transaction number: $e');
+      return 0;
+    }
   }
 
   String _formatCurrency(double amount) {
@@ -232,6 +271,9 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     });
 
     try {
+      // Get transaction number
+      _currentTransactionNumber = await _getNextTransactionNumber();
+
       // Parse amounts
       final jumlahTransaksi = _parseAmount(
         _jumlahTransaksiController.text,
@@ -296,18 +338,16 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
 
   // Reset form setelah submit
   void _resetForm() {
-    _formKey.currentState?.reset();
-    _namaTokoController.clear();
-    _nomorHpController.clear();
-    _alamatTokoController.clear();
+    // Hanya reset jumlah transaksi dan gambar
     _jumlahTransaksiController.clear();
-    _biayaTransaksiController.clear();
-    _pesanTerimakasihController.text = 'Terima kasih atas kunjungan Anda!';
     setState(() {
       _selectedImage = null;
       _selectedImageXFile = null;
       _selectedImageBytes = null;
     });
+
+    // Reload store settings untuk data toko dan biaya tambahan
+    _loadStoreSettings();
   }
 
   Future<pw.Document> _generatePDF() async {
@@ -374,6 +414,30 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
               pw.Divider(),
               pw.SizedBox(height: 8),
 
+              // DATE/TIME & TRANSACTION NUMBER
+              pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(horizontal: 20),
+                child: pw.Row(
+                  mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
+                  children: [
+                    pw.Text(
+                      DateFormat('dd/MM/yyyy HH:mm').format(DateTime.now()),
+                      style: const pw.TextStyle(fontSize: 10),
+                    ),
+                    pw.Text(
+                      '#$_currentTransactionNumber',
+                      style: pw.TextStyle(
+                        fontSize: 10,
+                        fontWeight: pw.FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              pw.SizedBox(height: 8),
+              pw.Divider(),
+              pw.SizedBox(height: 8),
+
               // FOTO/GAMBAR STRUK
               if (pdfImage != null) ...[
                 pw.Image(pdfImage, width: 200),
@@ -392,7 +456,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
                   ),
                 if (_biayaTransaksiController.text.isNotEmpty)
                   _buildPDFRow(
-                    'Biaya Tambahan',
+                    'Biaya Admin',
                     'Rp ${_biayaTransaksiController.text}',
                   ),
                 if (_totalTransaksi > 0) ...[
@@ -592,7 +656,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
                     ),
                   if (_biayaTransaksiController.text.isNotEmpty)
                     _buildStrukRow(
-                      'Biaya Tambahan',
+                      'Biaya Admin',
                       'Rp ${_biayaTransaksiController.text}',
                     ),
                   if (_totalTransaksi > 0) ...[
@@ -688,20 +752,12 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // SECTION 1: HEADER - Detail Toko
-                    _buildHeaderSection(),
-                    const SizedBox(height: 16),
-
-                    // SECTION 2: Select Image (Receipt/Struk)
+                    // SECTION 1: Select Image (Receipt/Struk)
                     _buildImageSection(),
                     const SizedBox(height: 16),
 
-                    // SECTION 3: Detail Transaksi
+                    // SECTION 2: Detail Transaksi
                     _buildDetailTransaksiSection(),
-                    const SizedBox(height: 16),
-
-                    // SECTION 4: Footer - Terimakasih
-                    _buildFooterSection(),
                   ],
                 ),
               ),
@@ -771,71 +827,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     );
   }
 
-  // SECTION 1: Header - Detail Toko (Text Only - Compact)
-  Widget _buildHeaderSection() {
-    return Card(
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.store, color: Theme.of(context).colorScheme.primary),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '1. Header - Detail Toko',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.info_outline, size: 20),
-                  tooltip: 'Edit di menu Home',
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Untuk edit header, buka menu Home → Edit Informasi Toko',
-                        ),
-                        duration: Duration(seconds: 3),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            const Divider(height: 16),
-            const SizedBox(height: 8),
-            // Display store info as text only
-            Text(
-              _namaTokoController.text.isNotEmpty
-                  ? _namaTokoController.text
-                  : 'Nama Toko',
-              style: const TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _nomorHpController.text.isNotEmpty
-                  ? _nomorHpController.text
-                  : 'Nomor HP',
-              style: TextStyle(fontSize: 14, color: Colors.grey[700]),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              _alamatTokoController.text.isNotEmpty
-                  ? _alamatTokoController.text
-                  : 'Alamat Toko',
-              style: TextStyle(fontSize: 14, color: Colors.grey[700]),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // SECTION 2: Select Image
+  // SECTION 1: Select Image
   Widget _buildImageSection() {
     return Card(
       elevation: 2,
@@ -849,7 +841,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
                 Icon(Icons.image, color: Theme.of(context).colorScheme.primary),
                 const SizedBox(width: 8),
                 const Text(
-                  '2. Gambar Struk/Receipt',
+                  '1. Gambar Struk/Receipt',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
               ],
@@ -916,12 +908,15 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
                 ],
               )
             else
-              OutlinedButton.icon(
-                onPressed: _tampilkanPilihanGambar,
-                icon: const Icon(Icons.add_photo_alternate),
-                label: const Text('Pilih Gambar Struk'),
-                style: OutlinedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: _tampilkanPilihanGambar,
+                  icon: const Icon(Icons.add_photo_alternate),
+                  label: const Text('Pilih Gambar Struk'),
+                  style: OutlinedButton.styleFrom(
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                  ),
                 ),
               ),
           ],
@@ -930,7 +925,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     );
   }
 
-  // SECTION 3: Detail Transaksi
+  // SECTION 2: Detail Transaksi
   Widget _buildDetailTransaksiSection() {
     return Card(
       elevation: 2,
@@ -947,7 +942,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
                 ),
                 const SizedBox(width: 8),
                 const Text(
-                  '3. Detail Transaksi',
+                  '2. Detail Transaksi',
                   style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
                 ),
               ],
@@ -982,7 +977,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
             TextFormField(
               controller: _biayaTransaksiController,
               decoration: const InputDecoration(
-                labelText: 'Biaya Tambahan',
+                labelText: 'Biaya Admin',
                 hintText: 'Contoh: 5.000 (opsional)',
                 border: OutlineInputBorder(),
                 prefixIcon: Icon(Icons.add_circle_outline),
@@ -1017,63 +1012,6 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // SECTION 4: Footer - Terimakasih (Text Only - Compact)
-  Widget _buildFooterSection() {
-    return Card(
-      elevation: 2,
-      child: Padding(
-        padding: const EdgeInsets.all(16.0),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(
-                  Icons.favorite,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text(
-                    '4. Footer - Pesan Terima Kasih',
-                    style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
-                  ),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.info_outline, size: 20),
-                  tooltip: 'Edit di menu Home',
-                  onPressed: () {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(
-                        content: Text(
-                          'Untuk edit footer, buka menu Home → Edit Informasi Toko',
-                        ),
-                        duration: Duration(seconds: 3),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-            const Divider(height: 16),
-            const SizedBox(height: 8),
-            // Display footer message as text only
-            Text(
-              _pesanTerimakasihController.text.isNotEmpty
-                  ? _pesanTerimakasihController.text
-                  : 'Terima kasih atas kunjungan Anda!',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[700],
-                fontStyle: FontStyle.italic,
               ),
             ),
           ],
