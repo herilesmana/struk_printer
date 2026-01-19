@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../widgets/modern_app_bar.dart';
 
 class AboutPage extends StatelessWidget {
   const AboutPage({super.key});
@@ -6,11 +7,9 @@ class AboutPage extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Tentang Aplikasi'),
-        centerTitle: true,
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
+      appBar: const ModernAppBar(
+        title: 'Tentang',
+        subtitle: 'Informasi aplikasi',
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),

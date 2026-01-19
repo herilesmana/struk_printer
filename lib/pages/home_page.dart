@@ -5,6 +5,7 @@ import '../models/transaction_model.dart';
 import '../services/store_settings_service.dart';
 import '../services/firebase_service.dart';
 import '../services/auth_service.dart';
+import '../widgets/modern_app_bar.dart';
 import 'edit_store_settings_page.dart';
 
 class HomePage extends StatefulWidget {
@@ -69,14 +70,12 @@ class _HomePageState extends State<HomePage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Home'),
-        centerTitle: true,
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
+      appBar: ModernAppBar(
+        title: 'Dashboard',
+        subtitle: _storeSettings?.namaToko ?? 'Memuat...',
         actions: [
-          IconButton(
-            icon: const Icon(Icons.refresh),
+          ModernAppBarAction(
+            icon: Icons.refresh,
             onPressed: _loadStoreSettings,
             tooltip: 'Refresh',
           ),

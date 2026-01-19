@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 import '../models/store_settings_model.dart';
 import '../services/store_settings_service.dart';
+import '../widgets/modern_app_bar.dart';
 
 class EditStoreSettingsPage extends StatefulWidget {
   final StoreSettings storeSettings;
@@ -122,11 +123,10 @@ class _EditStoreSettingsPageState extends State<EditStoreSettingsPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Edit Informasi Toko'),
-        centerTitle: true,
-        backgroundColor: Theme.of(context).colorScheme.primary,
-        foregroundColor: Colors.white,
+      appBar: const ModernAppBar(
+        title: 'Edit Toko',
+        subtitle: 'Ubah informasi toko Anda',
+        showBackButton: true,
       ),
       body: SingleChildScrollView(
         padding: const EdgeInsets.all(16.0),

@@ -12,6 +12,7 @@ import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../services/firebase_service.dart';
 import '../services/store_settings_service.dart';
+import '../widgets/modern_app_bar.dart';
 
 class CreateTransactionPage extends StatefulWidget {
   const CreateTransactionPage({super.key});
@@ -734,9 +735,9 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        backgroundColor: Theme.of(context).colorScheme.inversePrimary,
-        title: const Text('Buat Struk Transaksi'),
+      appBar: const ModernAppBar(
+        title: 'Buat Transaksi',
+        subtitle: 'Buat struk transaksi baru',
       ),
       body: SingleChildScrollView(
         child: Column(
