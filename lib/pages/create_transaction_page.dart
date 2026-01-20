@@ -10,8 +10,10 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:intl/intl.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
 import '../services/firebase_service.dart';
 import '../services/store_settings_service.dart';
+import '../services/thermal_printer_service.dart';
 import '../widgets/modern_app_bar.dart';
 
 class CreateTransactionPage extends StatefulWidget {
@@ -28,6 +30,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   final _currencyFormatter = NumberFormat('#,##0', 'id_ID');
   final _firebaseService = FirebaseService();
   final _settingsService = StoreSettingsService();
+  final _thermalPrinterService = ThermalPrinterService();
 
   // Transaction number
   int _currentTransactionNumber = 0;
@@ -53,6 +56,9 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   // Loading state
   bool _isSaving = false;
 
+  // Thermal Printer
+  BluetoothDevice? _selectedThermalPrinter;
+
   @override
   void initState() {
     super.initState();
@@ -72,6 +78,7 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     _jumlahTransaksiController.dispose();
     _biayaTransaksiController.dispose();
     _pesanTerimakasihController.dispose();
+    _thermalPrinterService.dispose();
     super.dispose();
   }
 
@@ -338,7 +345,230 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
     );
   }
 
-  Future<void> _printStruk() async {
+  // Show thermal printer selection dialog
+  Future<BluetoothDevice?> _selectThermalPrinter() async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator()),
+    );
+
+    final printers = await _thermalPrinterService.getAvailablePrinters();
+
+    if (mounted) Navigator.pop(context);
+
+    if (printers.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Tidak ada printer thermal ditemukan. Pastikan Bluetooth aktif dan printer sudah dipasangkan.',
+            ),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+      return null;
+    }
+
+    if (mounted) {
+      final selectedPrinter = await showDialog<BluetoothDevice>(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('Pilih Printer Thermal'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: printers.map((printer) {
+                  return ListTile(
+                    title: Text(printer.name ?? 'Unknown'),
+                    subtitle: Text(printer.address),
+                    leading: const Icon(Icons.print),
+                    onTap: () {
+                      Navigator.pop(context, printer);
+                    },
+                  );
+                }).toList(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (selectedPrinter != null) {
+        setState(() {
+          _selectedThermalPrinter = selectedPrinter;
+          _thermalPrinterService.selectPrinter(selectedPrinter);
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Printer dipilih: ${selectedPrinter.name}'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+        return selectedPrinter;
+      }
+    }
+    return null;
+  }
+
+  // Choose print method: PDF or Thermal
+  Future<void> _choosePrintMethod() async {
+    if (!_formKey.currentState!.validate()) {
+      return;
+    }
+
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Pilih Metode Cetak'),
+          content: const Text('Pilih metode pencetakan yang ingin digunakan:'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _printStrukPDF();
+              },
+              child: const Text('PDF (Standard)'),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(context);
+                // If printer not selected, show selection dialog first
+                if (_selectedThermalPrinter == null) {
+                  final printer = await _selectThermalPrinter();
+                  if (printer == null) return; // User cancelled
+                }
+                // Print with selected printer
+                await _printStrukThermal();
+              },
+              child: const Text('Thermal Printer'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // Print using thermal printer
+  Future<void> _printStrukThermal() async {
+    setState(() {
+      _isSaving = true;
+    });
+
+    try {
+      // Check if printer selected
+      if (_selectedThermalPrinter == null) {
+        throw Exception('Printer tidak dipilih');
+      }
+
+      // Get transaction number
+      _currentTransactionNumber = await _getNextTransactionNumber();
+
+      // Parse amounts
+      final jumlahTransaksi = _parseAmount(
+        _jumlahTransaksiController.text,
+      ).toInt();
+      final biayaTambahan = _parseAmount(
+        _biayaTransaksiController.text,
+      ).toInt();
+
+      // Get image bytes
+      Uint8List? imageBytes;
+      if (_selectedImageBytes != null) {
+        imageBytes = _selectedImageBytes;
+      } else if (_selectedImage != null) {
+        imageBytes = await _selectedImage!.readAsBytes();
+      }
+
+      // Save to Firebase
+      final transactionId = await _firebaseService.saveTransaction(
+        transactionNumber: _currentTransactionNumber,
+        namaToko: _namaTokoController.text,
+        nomorHp: _nomorHpController.text,
+        alamatToko: _alamatTokoController.text,
+        jumlahTransaksi: jumlahTransaksi.toDouble(),
+        biayaTambahan: biayaTambahan.toDouble(),
+        pesanTerimakasih: _pesanTerimakasihController.text,
+        imageBytes: imageBytes,
+      );
+
+      if (transactionId == null) {
+        throw Exception('Gagal menyimpan transaksi');
+      }
+
+      // Print to thermal printer
+      final printSuccess = await _thermalPrinterService.printReceipt(
+        transactionNumber: _currentTransactionNumber.toString(),
+        namaToko: _namaTokoController.text,
+        nomorHp: _nomorHpController.text,
+        alamatToko: _alamatTokoController.text,
+        jumlahTransaksi: jumlahTransaksi,
+        biayaTambahan: biayaTambahan,
+        pesanTerimakasih: _pesanTerimakasihController.text,
+        imageBytes: imageBytes,
+      );
+
+      if (!printSuccess) {
+        throw Exception('Gagal mencetak ke thermal printer');
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Transaksi berhasil disimpan dan dicetak ke thermal printer!',
+            ),
+            backgroundColor: Colors.green,
+            duration: Duration(seconds: 3),
+          ),
+        );
+
+        if (widget.initialImagePath != null) {
+          await Future.delayed(const Duration(seconds: 1));
+          if (mounted) {
+            Navigator.of(context).pop();
+          }
+        } else {
+          _resetForm();
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal: $e'),
+            backgroundColor: Colors.red,
+            duration: const Duration(seconds: 4),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        setState(() {
+          _isSaving = false;
+        });
+      }
+    }
+  }
+
+  // Original PDF print function (renamed)
+  Future<void> _printStrukPDF() async {
     if (!_formKey.currentState!.validate()) {
       return;
     }
@@ -842,9 +1072,16 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: const ModernAppBar(
+      appBar: ModernAppBar(
         title: 'Buat Transaksi',
         subtitle: 'Buat struk transaksi baru',
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.bluetooth),
+            tooltip: 'Pilih Printer Thermal',
+            onPressed: _selectThermalPrinter,
+          ),
+        ],
       ),
       body: SingleChildScrollView(
         child: Column(
@@ -883,15 +1120,16 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
                   const SizedBox(height: 24),
 
                   // Tombol Print
-                  ElevatedButton(
-                    onPressed: _isSaving ? null : _printStruk,
+                  ElevatedButton.icon(
+                    onPressed: _isSaving ? null : _choosePrintMethod,
                     style: ElevatedButton.styleFrom(
                       padding: const EdgeInsets.symmetric(vertical: 16),
                       backgroundColor: Theme.of(context).colorScheme.primary,
                       foregroundColor: Colors.white,
                       minimumSize: const Size(double.infinity, 50),
                     ),
-                    child: _isSaving
+                    icon: const Icon(Icons.print),
+                    label: _isSaving
                         ? const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
@@ -912,16 +1150,9 @@ class _CreateTransactionPageState extends State<CreateTransactionPage> {
                               ),
                             ],
                           )
-                        : const Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.print),
-                              SizedBox(width: 8),
-                              Text(
-                                'Print Struk',
-                                style: TextStyle(fontSize: 18),
-                              ),
-                            ],
+                        : const Text(
+                            'Print Struk',
+                            style: TextStyle(fontSize: 18),
                           ),
                   ),
                 ],

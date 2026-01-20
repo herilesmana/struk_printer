@@ -4,10 +4,10 @@ import 'package:flutter/services.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'services/auth_service.dart';
 import 'services/store_settings_service.dart';
+import 'services/thermal_printer_service.dart';
 import 'pages/login_page.dart';
 import 'pages/setup_store_page.dart';
 import 'pages/main_navigation_page.dart';
-import 'pages/create_transaction_page.dart';
 
 // Global navigator key untuk navigate dari shared intent
 final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
@@ -58,6 +58,7 @@ class SplashScreen extends StatefulWidget {
 class _SplashScreenState extends State<SplashScreen> {
   final _authService = AuthService();
   final _settingsService = StoreSettingsService();
+  final _thermalPrinterService = ThermalPrinterService();
   static const platform = MethodChannel(
     'com.akademicoding.struk_printer/share',
   );
@@ -67,6 +68,7 @@ class _SplashScreenState extends State<SplashScreen> {
     super.initState();
     _checkAuthentication();
     _initSharingIntent();
+    _requestBluetoothPermissions();
   }
 
   void _initSharingIntent() async {
@@ -82,6 +84,16 @@ class _SplashScreenState extends State<SplashScreen> {
       }
     } catch (e) {
       print('Error getting shared image: $e');
+    }
+  }
+
+  Future<void> _requestBluetoothPermissions() async {
+    try {
+      // Request Bluetooth permissions for thermal printer support
+      await _thermalPrinterService.requestBluetoothPermissions();
+    } catch (e) {
+      print('Bluetooth permission request error: $e');
+      // Don't block app startup if permission fails
     }
   }
 

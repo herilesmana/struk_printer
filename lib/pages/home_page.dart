@@ -1,14 +1,17 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 import 'package:printing/printing.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:http/http.dart' as http;
+import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
 import '../models/store_settings_model.dart';
 import '../models/transaction_model.dart';
 import '../services/store_settings_service.dart';
 import '../services/firebase_service.dart';
 import '../services/auth_service.dart';
+import '../services/thermal_printer_service.dart';
 import '../widgets/modern_app_bar.dart';
 import 'edit_store_settings_page.dart';
 
@@ -24,9 +27,11 @@ class _HomePageState extends State<HomePage> {
   final _firebaseService = FirebaseService();
   final _authService = AuthService();
   final _currencyFormatter = NumberFormat('#,##0', 'id_ID');
+  final _thermalPrinterService = ThermalPrinterService();
 
   StoreSettings? _storeSettings;
   bool _isLoading = true;
+  BluetoothDevice? _selectedThermalPrinter;
 
   // Date filter
   DateTimeRange? _selectedDateRange;
@@ -41,6 +46,12 @@ class _HomePageState extends State<HomePage> {
     _startDate = DateTime(now.year, now.month, now.day);
     _endDate = DateTime(now.year, now.month, now.day, 23, 59, 59);
     _loadStoreSettings();
+  }
+
+  @override
+  void dispose() {
+    _thermalPrinterService.dispose();
+    super.dispose();
   }
 
   Future<void> _loadStoreSettings() async {
@@ -541,8 +552,193 @@ class _HomePageState extends State<HomePage> {
     );
   }
 
-  // Reprint transaction
+  // Choose reprint method: PDF or Thermal
   Future<void> _reprintTransaction(TransactionModel transaction) async {
+    showDialog(
+      context: context,
+      builder: (context) {
+        return AlertDialog(
+          title: const Text('Pilih Metode Cetak'),
+          content: const Text('Pilih metode pencetakan yang ingin digunakan:'),
+          actions: [
+            TextButton(
+              onPressed: () {
+                Navigator.pop(context);
+                _reprintTransactionPDF(transaction);
+              },
+              child: const Text('PDF (Standard)'),
+            ),
+            TextButton(
+              onPressed: () async {
+                Navigator.pop(context);
+                // If printer not selected, show selection dialog first
+                if (_selectedThermalPrinter == null) {
+                  final printer = await _selectThermalPrinter();
+                  if (printer == null) return; // User cancelled
+                }
+                // Print with selected printer
+                await _reprintTransactionThermal(transaction);
+              },
+              child: const Text('Thermal Printer'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Batal'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  // Select thermal printer
+  Future<BluetoothDevice?> _selectThermalPrinter() async {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => const Center(child: CircularProgressIndicator()),
+    );
+
+    final printers = await _thermalPrinterService.getAvailablePrinters();
+
+    if (mounted) Navigator.pop(context);
+
+    if (printers.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Tidak ada printer thermal ditemukan. Pastikan Bluetooth aktif dan printer sudah dipasangkan.',
+            ),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 4),
+          ),
+        );
+      }
+      return null;
+    }
+
+    if (mounted) {
+      final selectedPrinter = await showDialog<BluetoothDevice>(
+        context: context,
+        builder: (context) {
+          return AlertDialog(
+            title: const Text('Pilih Printer Thermal'),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: printers.map((printer) {
+                  return ListTile(
+                    title: Text(printer.name ?? 'Unknown'),
+                    subtitle: Text(printer.address),
+                    leading: const Icon(Icons.print),
+                    onTap: () {
+                      Navigator.pop(context, printer);
+                    },
+                  );
+                }).toList(),
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Batal'),
+              ),
+            ],
+          );
+        },
+      );
+
+      if (selectedPrinter != null) {
+        setState(() {
+          _selectedThermalPrinter = selectedPrinter;
+          _thermalPrinterService.selectPrinter(selectedPrinter);
+        });
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('Printer dipilih: ${selectedPrinter.name}'),
+              backgroundColor: Colors.green,
+            ),
+          );
+        }
+        return selectedPrinter;
+      }
+    }
+    return null;
+  }
+
+  // Reprint transaction with thermal printer
+  Future<void> _reprintTransactionThermal(TransactionModel transaction) async {
+    try {
+      // Check if printer selected
+      if (_selectedThermalPrinter == null) {
+        throw Exception('Printer tidak dipilih');
+      }
+
+      // Show loading
+      showDialog(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const Center(child: CircularProgressIndicator()),
+      );
+
+      // Download image if available
+      Uint8List? imageBytes;
+      if (transaction.imageUrl != null) {
+        try {
+          final response = await http.get(Uri.parse(transaction.imageUrl!));
+          if (response.statusCode == 200) {
+            imageBytes = response.bodyBytes;
+          }
+        } catch (e) {
+          print('Error downloading image: $e');
+        }
+      }
+
+      // Print to thermal printer
+      final printSuccess = await _thermalPrinterService.printReceipt(
+        transactionNumber: transaction.transactionNumber.toString(),
+        namaToko: transaction.namaToko,
+        nomorHp: transaction.nomorHp,
+        alamatToko: transaction.alamatToko,
+        jumlahTransaksi: transaction.jumlahTransaksi.toInt(),
+        biayaTambahan: transaction.biayaTambahan.toInt(),
+        pesanTerimakasih: transaction.pesanTerimakasih,
+        imageBytes: imageBytes,
+      );
+
+      // Close loading
+      if (mounted) Navigator.of(context).pop();
+
+      if (!printSuccess) {
+        throw Exception('Gagal mencetak ke thermal printer');
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Struk berhasil dicetak ulang ke thermal printer!'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      // Close loading if error
+      if (mounted) Navigator.of(context).pop();
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Gagal mencetak: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  // Reprint transaction with PDF (original method)
+  Future<void> _reprintTransactionPDF(TransactionModel transaction) async {
     try {
       // Show loading
       showDialog(
