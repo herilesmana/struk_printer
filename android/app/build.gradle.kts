@@ -10,7 +10,7 @@ plugins {
 
 android {
     namespace = "com.akademicoding.struk_printer"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36  // Updated to latest SDK version for compatibility
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
