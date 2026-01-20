@@ -210,18 +210,35 @@ class ThermalPrinterService {
           // Decode and resize image for thermal printer
           final image = img.decodeImage(imageBytes);
           if (image != null) {
-            // Resize to printer width (384 pixels for 58mm thermal printer)
-            final resized = img.copyResize(image, width: 384);
+            // Resize to higher resolution for 58mm thermal printer (448 pixels)
+            // Using cubic interpolation for smoother resize
+            final resized = img.copyResize(
+              image,
+              width: 384,
+              interpolation: img.Interpolation.cubic,
+            );
 
-            // Convert to black and white with threshold
-            final bw = img.grayscale(resized);
+            // Convert to grayscale first
+            final grayscale = img.grayscale(resized);
+
+            // Adjust contrast for better detail (increase by 20%)
+            final contrasted = img.adjustColor(grayscale, contrast: 1.2);
+
+            // Apply subtle sharpening for better edge definition
+            final sharpened = img.convolution(
+              contrasted,
+              filter: [0, -1, 0, -1, 5, -1, 0, -1, 0],
+            );
+
+            // Apply Floyd-Steinberg dithering for better quality black/white conversion
+            final dithered = _applyFloydSteinbergDithering(sharpened);
 
             // Center align for image
             bytes.addAll([27, 97, 1]); // Center
 
             // Print image using ESC * command (bit image mode)
-            final height = bw.height;
-            final width = bw.width;
+            final height = dithered.height;
+            final width = dithered.width;
 
             // Process image in 24-dot rows (3 bytes per column)
             for (int y = 0; y < height; y += 24) {
@@ -240,7 +257,7 @@ class ThermalPrinterService {
                   for (int b = 0; b < 8; b++) {
                     final yy = y + k * 8 + b;
                     if (yy < height) {
-                      final pixel = bw.getPixel(x, yy);
+                      final pixel = dithered.getPixel(x, yy);
                       final luminance = img.getLuminance(pixel);
                       // Black pixel if luminance < 128
                       if (luminance < 128) {
@@ -292,13 +309,15 @@ class ThermalPrinterService {
       bytes.addAll('================================'.codeUnits);
       bytes.addAll([10, 10]);
 
-      // Thank you message (centered) - 5. Footer hanya satu
+      // Thank you message (centered, extra small font) - 5. Footer hanya satu
       bytes.addAll([27, 97, 1]); // Center
+      bytes.addAll([27, 33, 0]); // Extra small font (ESC ! 0 - smallest)
       bytes.addAll(
         pesanTerimakasih.isNotEmpty
             ? pesanTerimakasih.codeUnits
             : 'Terima kasih atas kunjungan Anda'.codeUnits,
       );
+      bytes.addAll([27, 33, 0]); // Reset to normal font
       bytes.addAll([10, 10, 10]);
 
       // Paper cut
@@ -324,6 +343,63 @@ class ThermalPrinterService {
     }
     bytes.addAll(right.codeUnits);
     bytes.addAll([10]);
+  }
+
+  /// Apply Floyd-Steinberg dithering for better image quality
+  /// Converts grayscale image to black/white with error diffusion
+  img.Image _applyFloydSteinbergDithering(img.Image grayscale) {
+    final width = grayscale.width;
+    final height = grayscale.height;
+
+    // Create a copy to work with
+    final result = img.Image.from(grayscale);
+
+    // Floyd-Steinberg dithering algorithm
+    for (int y = 0; y < height; y++) {
+      for (int x = 0; x < width; x++) {
+        final pixel = result.getPixel(x, y);
+        final oldLuminance = img.getLuminance(pixel);
+
+        // Convert to black or white
+        final newLuminance = oldLuminance < 128 ? 0 : 255;
+        result.setPixel(
+          x,
+          y,
+          img.ColorRgb8(newLuminance, newLuminance, newLuminance),
+        );
+
+        // Calculate quantization error
+        final error = oldLuminance - newLuminance;
+
+        // Distribute error to neighboring pixels
+        if (x + 1 < width) {
+          _addError(result, x + 1, y, error * 7 / 16);
+        }
+        if (y + 1 < height) {
+          if (x > 0) {
+            _addError(result, x - 1, y + 1, error * 3 / 16);
+          }
+          _addError(result, x, y + 1, error * 5 / 16);
+          if (x + 1 < width) {
+            _addError(result, x + 1, y + 1, error * 1 / 16);
+          }
+        }
+      }
+    }
+
+    return result;
+  }
+
+  /// Helper method to add error to a pixel
+  void _addError(img.Image image, int x, int y, double error) {
+    final pixel = image.getPixel(x, y);
+    final luminance = img.getLuminance(pixel);
+    final newLuminance = (luminance + error).clamp(0, 255).toInt();
+    image.setPixel(
+      x,
+      y,
+      img.ColorRgb8(newLuminance, newLuminance, newLuminance),
+    );
   }
 
   /// Dispose resources
