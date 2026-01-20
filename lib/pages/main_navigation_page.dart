@@ -3,6 +3,7 @@ import '../services/auth_service.dart';
 import '../services/store_settings_service.dart';
 import 'home_page.dart';
 import 'create_transaction_page.dart';
+import 'report_page.dart';
 import 'about_page.dart';
 import 'login_page.dart';
 
@@ -21,6 +22,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   final List<Widget> _pages = [
     const HomePage(),
     const CreateTransactionPage(),
+    const ReportPage(),
     const AboutPage(),
   ];
 
@@ -49,7 +51,7 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
   }
 
   void _onTabTapped(int index) {
-    if (index == 3) {
+    if (index == 4) {
       // Logout tapped
       _handleLogout();
     } else {
@@ -143,6 +145,10 @@ class _MainNavigationPageState extends State<MainNavigationPage> {
           BottomNavigationBarItem(
             icon: Icon(Icons.receipt_long),
             label: 'Buat Transaksi',
+          ),
+          BottomNavigationBarItem(
+            icon: Icon(Icons.bar_chart),
+            label: 'Laporan',
           ),
           BottomNavigationBarItem(icon: Icon(Icons.info), label: 'About'),
           BottomNavigationBarItem(icon: Icon(Icons.logout), label: 'Logout'),
