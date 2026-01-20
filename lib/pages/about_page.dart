@@ -20,15 +20,34 @@ class AboutPage extends StatelessWidget {
 
             // App Icon
             Container(
-              padding: const EdgeInsets.all(24),
+              width: 140,
+              height: 140,
               decoration: BoxDecoration(
                 color: Theme.of(context).colorScheme.primary.withOpacity(0.1),
                 shape: BoxShape.circle,
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.1),
+                    blurRadius: 10,
+                    offset: const Offset(0, 5),
+                  ),
+                ],
               ),
-              child: Icon(
-                Icons.receipt_long,
-                size: 80,
-                color: Theme.of(context).colorScheme.primary,
+              padding: const EdgeInsets.all(10),
+              child: ClipOval(
+                child: Image.asset(
+                  'assets/images/app_icon.png',
+                  width: 120,
+                  height: 120,
+                  fit: BoxFit.cover,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Icon(
+                      Icons.receipt_long,
+                      size: 80,
+                      color: Theme.of(context).colorScheme.primary,
+                    );
+                  },
+                ),
               ),
             ),
             const SizedBox(height: 24),
@@ -42,7 +61,7 @@ class AboutPage extends StatelessWidget {
 
             // Version
             Text(
-              'Versi 1.0.0',
+              'Versi 1.0.1',
               style: TextStyle(fontSize: 16, color: Colors.grey[600]),
             ),
             const SizedBox(height: 32),
@@ -65,7 +84,7 @@ class AboutPage extends StatelessWidget {
                     const SizedBox(height: 12),
                     Text(
                       'Struk Printer adalah aplikasi untuk membuat dan mencetak struk transaksi dengan mudah. '
-                      'Aplikasi ini dilengkapi dengan fitur foto produk, perhitungan otomatis, dan penyimpanan data di cloud.',
+                      'Aplikasi ini dilengkapi dengan fitur foto (struk / produk), perhitungan otomatis, dan penyimpanan data di cloud.',
                       style: TextStyle(
                         fontSize: 14,
                         color: Colors.grey[700],
@@ -163,7 +182,7 @@ class AboutPage extends StatelessWidget {
                   const Icon(Icons.code, size: 32, color: Colors.grey),
                   const SizedBox(height: 8),
                   Text(
-                    'Developed with ❤️ using Flutter',
+                    'Developed with ❤️ by Siti Sopiah',
                     style: TextStyle(fontSize: 14, color: Colors.grey[700]),
                   ),
                   const SizedBox(height: 4),
