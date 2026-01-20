@@ -2,6 +2,7 @@ import 'dart:typed_data';
 import 'package:flutter_bluetooth_serial/flutter_bluetooth_serial.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:intl/intl.dart';
+import 'package:image/image.dart' as img;
 
 class ThermalPrinterService {
   final FlutterBluetoothSerial _bluetooth = FlutterBluetoothSerial.instance;
@@ -185,7 +186,9 @@ class ThermalPrinterService {
 
       // Separator
       bytes.addAll('================================'.codeUnits);
-      bytes.addAll([10]);
+      bytes.addAll([
+        10,
+      ]); // 1. Samakan top dan bottom spacing - hanya 1 line feed
 
       // Date and transaction number (left-right)
       bytes.addAll([27, 97, 0]); // Left align
@@ -195,11 +198,69 @@ class ThermalPrinterService {
       bytes.addAll(dateStr.codeUnits);
       bytes.addAll(List.filled(spacing, 32)); // Spaces
       bytes.addAll(txnStr.codeUnits);
-      bytes.addAll([10, 10]);
+      bytes.addAll([10]); // 1. Samakan dengan top - hanya 1 line feed
 
       // Separator
       bytes.addAll('================================'.codeUnits);
-      bytes.addAll([10, 10]);
+      bytes.addAll([10]); // 2. Perkecil top space - hanya 1 line feed
+
+      // Print image if provided
+      if (imageBytes != null) {
+        try {
+          // Decode and resize image for thermal printer
+          final image = img.decodeImage(imageBytes);
+          if (image != null) {
+            // Resize to printer width (384 pixels for 58mm thermal printer)
+            final resized = img.copyResize(image, width: 384);
+
+            // Convert to black and white with threshold
+            final bw = img.grayscale(resized);
+
+            // Center align for image
+            bytes.addAll([27, 97, 1]); // Center
+
+            // Print image using ESC * command (bit image mode)
+            final height = bw.height;
+            final width = bw.width;
+
+            // Process image in 24-dot rows (3 bytes per column)
+            for (int y = 0; y < height; y += 24) {
+              bytes.addAll([27, 42, 33]); // ESC * 33 (24-dot double-density)
+              bytes.addAll([
+                width % 256,
+                width ~/ 256,
+              ]); // Width in little-endian
+
+              // Process each column in this 24-dot row
+              for (int x = 0; x < width; x++) {
+                // Each column has 3 bytes (24 dots = 3 x 8)
+                for (int k = 0; k < 3; k++) {
+                  int slice = 0;
+                  // Pack 8 vertical pixels into one byte
+                  for (int b = 0; b < 8; b++) {
+                    final yy = y + k * 8 + b;
+                    if (yy < height) {
+                      final pixel = bw.getPixel(x, yy);
+                      final luminance = img.getLuminance(pixel);
+                      // Black pixel if luminance < 128
+                      if (luminance < 128) {
+                        slice |= (1 << (7 - b));
+                      }
+                    }
+                  }
+                  bytes.addAll([slice]);
+                }
+              }
+              bytes.addAll([10]); // Line feed after each row
+            }
+
+            bytes.addAll([27, 97, 0]); // Back to left align
+            bytes.addAll([10]); // Space after image
+          }
+        } catch (e) {
+          print('Error processing image for thermal print: $e');
+        }
+      }
 
       // Transaction details
       _addLeftRightLine(
@@ -219,26 +280,25 @@ class ThermalPrinterService {
       bytes.addAll('--------------------------------'.codeUnits);
       bytes.addAll([10]);
 
-      // Total (bold, double size)
-      bytes.addAll([27, 33, 48]); // Double size + bold
+      // Total (normal size, same as above) - 3. Perkecil font size total
+      bytes.addAll([27, 33, 0]); // Normal size (bukan double)
       _addLeftRightLine(
         bytes,
         'TOTAL:',
         'Rp ${currencyFormatter.format(total)}',
       );
-      bytes.addAll([27, 33, 0]); // Normal
 
-      bytes.addAll([10]);
+      bytes.addAll([10]); // 2. Samakan dengan top section
       bytes.addAll('================================'.codeUnits);
       bytes.addAll([10, 10]);
 
-      // Thank you message (centered)
+      // Thank you message (centered) - 5. Footer hanya satu
       bytes.addAll([27, 97, 1]); // Center
-      if (pesanTerimakasih.isNotEmpty) {
-        bytes.addAll(pesanTerimakasih.codeUnits);
-        bytes.addAll([10]);
-      }
-      bytes.addAll('Terima kasih atas kunjungan Anda'.codeUnits);
+      bytes.addAll(
+        pesanTerimakasih.isNotEmpty
+            ? pesanTerimakasih.codeUnits
+            : 'Terima kasih atas kunjungan Anda'.codeUnits,
+      );
       bytes.addAll([10, 10, 10]);
 
       // Paper cut
