@@ -304,9 +304,11 @@ class _HomePageState extends State<HomePage> {
         final filteredTransactions = transactions.where((transaction) {
           final transactionDate = transaction.createdAt;
           return transactionDate.isAfter(
-                _startDate.subtract(const Duration(days: 1)),
+                _startDate.subtract(const Duration(seconds: 1)),
               ) &&
-              transactionDate.isBefore(_endDate.add(const Duration(days: 1)));
+              transactionDate.isBefore(
+                _endDate.add(const Duration(seconds: 1)),
+              );
         }).toList();
 
         if (filteredTransactions.isEmpty) {
@@ -409,8 +411,19 @@ class _HomePageState extends State<HomePage> {
     if (picked != null) {
       setState(() {
         _selectedDateRange = picked;
-        _startDate = picked.start;
-        _endDate = picked.end;
+        _startDate = DateTime(
+          picked.start.year,
+          picked.start.month,
+          picked.start.day,
+        );
+        _endDate = DateTime(
+          picked.end.year,
+          picked.end.month,
+          picked.end.day,
+          23,
+          59,
+          59,
+        );
       });
     }
   }
